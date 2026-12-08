@@ -1,0 +1,58 @@
+# ===== Atelier 4 : Frontend Angular + Backend Spring Boot + MySQL =====
+# Lancer :   docker compose up -d --build      (après "mvn package" dans backend/)
+# Arrêter :  docker compose down               (les données MySQL restent dans le volume)
+
+services:
+
+  mysqldb:
+    image: mysql:8.0
+    container_name: mysqldb
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: test_db
+    volumes:
+      - mysql_data:/var/lib/mysql          # volume persistant (contrainte 3)
+    networks:
+      - devops-net                         # réseau dédié (contrainte 4)
+    healthcheck:                           # "prêt" = MySQL répond vraiment
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    image: gestion-projets-backend:latest
+    container_name: backend
+    restart: unless-stopped
+    depends_on:                            # contrainte 1 : backend APRÈS la base
+      mysqldb:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysqldb:3306/test_db?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    ports:
+      - "8089:8080"                        # 8080 est déjà pris par Jenkins
+    networks:
+      - devops-net
+
+  frontend:
+    build: ./frontend
+    image: gestion-projets-frontend:latest
+    container_name: frontend
+    restart: unless-stopped
+    depends_on:                            # contrainte 2 : frontend APRÈS le backend
+      - backend
+    ports:
+      - "4200:80"
+    networks:
+      - devops-net
+
+networks:
+  devops-net:
+    driver: bridge
+
+volumes:
+  mysql_data:

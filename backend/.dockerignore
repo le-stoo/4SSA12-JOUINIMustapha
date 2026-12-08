@@ -1,0 +1,3 @@
+# On n'envoie au daemon Docker que le .jar (build plus rapide)
+*
+!target/*.jar
