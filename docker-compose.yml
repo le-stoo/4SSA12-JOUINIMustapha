@@ -2,6 +2,8 @@
 # Lancer :   docker compose up -d --build      (après "mvn package" dans backend/)
 # Arrêter :  docker compose down               (les données MySQL restent dans le volume)
 
+name: gestion-projets        # nom fixe du projet (même nom quel que soit le dossier / job Jenkins)
+
 services:
 
   mysqldb:
@@ -39,7 +41,9 @@ services:
       - devops-net
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      network: host                        # npm ci utilise directement le réseau d'Ubuntu
     image: gestion-projets-frontend:latest
     container_name: frontend
     restart: unless-stopped

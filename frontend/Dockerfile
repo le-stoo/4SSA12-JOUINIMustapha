@@ -4,7 +4,15 @@ FROM node:24-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# Installation des dépendances, robuste aux coupures réseau :
+#  - le cache npm (/root/.npm) est conservé entre les essais et entre les builds
+#  - jusqu'à 6 essais : chaque essai ne retélécharge que ce qui manque
+RUN --mount=type=cache,target=/root/.npm \
+    for i in 1 2 3 4 5 6; do \
+      npm ci --no-audit --no-fund --maxsockets=4 --fetch-retries=5 --fetch-timeout=120000 && break; \
+      echo "npm ci a échoué (essai $i), nouvel essai..."; sleep 5; \
+    done; \
+    test -d node_modules/@angular/core
 
 COPY . .
 # Dans Docker, le frontend appelle l'API via Nginx (même adresse) au lieu de http://localhost:8080 :
